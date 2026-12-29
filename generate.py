@@ -11,10 +11,10 @@ import urllib.error
 
 URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 TOPICS = ("fuel", "demand", "fees", "tourism", "staff", "competition")
-PROMPT = """Придумай для симулятора авиакомпании по три разных вымышленных события на русском по каждой теме.
+PROMPT = """Придумай для симулятора авиакомпании по два разных вымышленных события на русском по каждой теме.
 fuel — рост цены керосина, demand — снижение спроса, fees — рост аэропортовых сборов,
 tourism — рост спроса у туристов, staff — нехватка персонала, competition — скидки конкурента.
-Верни только JSON-объект с шестью указанными английскими ключами. Значение каждого — массив из трёх объектов.
+Верни только JSON-объект с шестью указанными английскими ключами. Значение каждого — массив из двух объектов.
 Пример объекта {"story":"Ремонт трубопровода задержал доставку топлива в аэропорт.","amount":17}.
 story — объясни причину одной фразой до 120 знаков без цифр, реальных брендов, имён, советов и ссылок.
 amount — величина изменения в процентах, целое от 12 до 25."""
@@ -46,11 +46,12 @@ def generate(key, dest):
     for model in models:
         print("Requesting", model, flush=True)
         payload = dict(model=model, messages=[dict(role="user", content=PROMPT)],
-                       temperature=.6, max_tokens=4096, stream=False)
+                       temperature=.6, max_tokens=2800, stream=False,
+                       chat_template_kwargs={"enable_thinking":False})
         req = urllib.request.Request(URL, json.dumps(payload).encode(),
                                      {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=90) as response:
+            with urllib.request.urlopen(req, timeout=155) as response:
                 msg = json.loads(response.read(262144))["choices"][0]
                 text = msg["message"]["content"] or ""
                 print("Result length", len(text), "truncated", msg.get("finish_reason")=="length")
