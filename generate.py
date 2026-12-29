@@ -39,8 +39,8 @@ def validate(data):
 
 
 def generate(key, dest):
-    payload = dict(model=os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"),
-                   messages=[dict(role="user", content=PROMPT)], temperature=.88,
+    payload = dict(model=os.getenv("NVIDIA_MODEL", "google/gemma-3-12b-it"),
+                   messages=[dict(role="user", content=PROMPT)], temperature=.65,
                    max_tokens=2400, stream=False)
     req = urllib.request.Request(URL, json.dumps(payload).encode(),
                                  {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
@@ -60,14 +60,14 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--interval", type=int, default=0, help="refresh interval in seconds")
     args = parser.parse_args()
-    key = os.getenv("NVIDIA_API_KEY")
+    key = os.getenv("NVIDIA_API_KEY", "").strip()
     if not key or (args.interval and args.interval < 3600):
         parser.error("Set NVIDIA_API_KEY on the server. Minimum refresh interval is 3600 seconds.")
     while True:
         try:
             generate(key, args.output)
         except Exception as err:
-            print("Feed unchanged", type(err).__name__, file=sys.stderr)
+            print("Feed unchanged", type(err).__name__, getattr(err, "code", ""), file=sys.stderr)
             if not args.interval:
                 sys.exit(1)
         if not args.interval:
