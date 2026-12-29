@@ -24,11 +24,13 @@ def validate(data):
     for topic in TOPICS:
         rows = []
         for obj in data[topic][:3]:
-            story, n = obj["story"].strip(), obj["amount"]
+            if not isinstance(obj, dict) or not isinstance(obj.get("story"), str):
+                continue
+            story, n = obj["story"].strip(), obj.get("amount")
             if not (12 <= len(story) <= 160 and story.isprintable()
                     and type(n) is int and 12 <= n <= 25
                     and "://" not in story and not any(c.isdigit() for c in story)):
-                raise ValueError("Invalid event")
+                continue
             rows.append(dict(story=story, amount=n))
         if not rows:
             raise ValueError("Missing events")
@@ -45,6 +47,8 @@ def generate(key, dest):
     with urllib.request.urlopen(req, timeout=90) as response:
         text = json.loads(response.read(262144))["choices"][0]["message"]["content"]
     feed = validate(json.loads(text[text.index("{"):text.rindex("}")+1]))
+    if key in json.dumps(feed, ensure_ascii=False):
+        raise ValueError("Unexpected response")
     with tempfile.NamedTemporaryFile("w", dir=dest.parent, encoding="utf8", delete=False) as f:
         json.dump(feed, f, ensure_ascii=False)
     os.chmod(f.name, 0o644)
