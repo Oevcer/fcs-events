@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+import urllib.error
 
 URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 TOPICS = ("fuel", "demand", "fees", "tourism", "staff", "competition")
@@ -39,13 +40,25 @@ def validate(data):
 
 
 def generate(key, dest):
-    payload = dict(model=os.getenv("NVIDIA_MODEL", "google/gemma-3-12b-it"),
-                   messages=[dict(role="user", content=PROMPT)], temperature=.65,
-                   max_tokens=2400, stream=False)
-    req = urllib.request.Request(URL, json.dumps(payload).encode(),
-                                 {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as response:
-        text = json.loads(response.read(262144))["choices"][0]["message"]["content"]
+    models = ["nvidia/nemotron-3.5-lightning-30b-a3b", "qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-bolt-e4b"]
+    if os.getenv("NVIDIA_MODEL"):
+        models = [os.environ["NVIDIA_MODEL"]]
+    for model in models:
+        print("Requesting", model, flush=True)
+        payload = dict(model=model, messages=[dict(role="user", content=PROMPT)],
+                       temperature=.6, max_tokens=4096, stream=False)
+        req = urllib.request.Request(URL, json.dumps(payload).encode(),
+                                     {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as response:
+                msg = json.loads(response.read(262144))["choices"][0]
+                text = msg["message"]["content"] or ""
+                print("Result length", len(text), "truncated", msg.get("finish_reason")=="length")
+            break
+        except urllib.error.HTTPError as err:
+            print("HTTP status",err.code)
+            if err.code != 404 or model == models[-1]:
+                raise
     feed = validate(json.loads(text[text.index("{"):text.rindex("}")+1]))
     if key in json.dumps(feed, ensure_ascii=False):
         raise ValueError("Unexpected response")
